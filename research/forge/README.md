@@ -16,7 +16,13 @@ Legacy research transports now use `budgetedInference`. Before a paid request th
 
 `curl-fetch.mjs` is a scoped transport for the Forge shell's `/api/wandb` and `/api/trace` proxies. It supplies credentials through process stdin, limits request duration and size, follows no redirects, and performs no retries. `createForgeSdkFetch()` maps the SDK's public API origins to those proxies. It rejects inference traffic. Native HTTPS is also available through `ForgeTransport({mode: 'native'})`.
 
-The routing choice addresses two observed client behaviors: W&B Python 0.31.0 normalizes the Forge proxy URL back to the API origin, and Weave JavaScript 0.16.10's default initializer adds a long retry wrapper. `weave-client.mjs` retains that pinned SDK's object, table, op, and evaluation serialization while supplying the explicit transport. Its internal initialization adapter must be requalified when the dependency changes. A failed request opens a local circuit; a successful flush alone is never reported as ingestion proof.
+The routing choice addresses two observed client behaviors: W&B Python 0.31.0 normalizes the Forge proxy URL back to the API origin, and Weave JavaScript 0.16.10's default initializer adds a long retry wrapper. `weave-client.mjs` retains the pinned 0.16.11 SDK's object, table, op, and evaluation serialization while supplying the explicit transport. Its internal initialization adapter must be requalified when the dependency changes. A failed request opens a local circuit; a successful flush alone is never reported as ingestion proof.
+
+## Trace dependencies
+
+The evaluation-only Weave SDK still requests OpenTelemetry 1.x. Both SDKs use Forge’s supported OpenTelemetry 2.10.0 trace packages, 0.221.0 exporter and 1.9.1 API through the npm overrides. The 2.x API removed the Resource constructor. On development installs `scripts/patch-weave.mjs` converts just that call to `resourceFromAttributes` in both Weave module formats. Production installs omit Weave.
+
+Run `node --import tsx --test research/forge/*.test.mjs` after updating either SDK. This checks evaluation serialization with a local transport and verifies linked agent and model spans with an in-memory processor. Remove the adapter and re-evaluate the trace overrides when Weave supports OpenTelemetry 2 directly.
 
 ## Commands
 

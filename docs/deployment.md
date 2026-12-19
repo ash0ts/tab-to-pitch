@@ -177,6 +177,10 @@ the navigation fallback and API responses use `Cache-Control: no-store`.
 Cloud coaching requires a network connection; deterministic practice remains
 available offline. Service worker updates wait for the user's update action.
 
+Workbox 7.4.1 discovers these files through `globSync`. The npm override moves
+its glob 11 dependency onto the patched glob 14 release already used by Fastify.
+Recheck `npm run build` and `npm run test:offline` when Workbox changes.
+
 ## Invited experimental listening teacher
 
 The existing endpoint now accepts `teacher-v2` listening contexts as well as `teacher-v1`. Configure `TEACHER_AGENT_ENABLED=true` independently of `TEACHER_QUALIFICATION=unqualified`. This explicitly enables invited experimentation without claiming the model passed release gates. Keep invitation sessions, origin validation, persistent quotas, cancellation, action validation, and the runtime critic enabled. The maximum reservation covers actor and critic calls together; existing invitation limits are not increased automatically.
