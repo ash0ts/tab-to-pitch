@@ -65,7 +65,9 @@ test('playback, loops, mixer and keyboard note inspection work', async ({ page }
   // Playback advances selection. Reset before asserting the opening chord,
   // independently of how far the audio clock ran on this machine.
   await page.reload();
-  await expect(page.getByRole('button', { name: 'Play score', exact: true })).toBeEnabled({ timeout: 30000 });
+  await expect(page.getByRole('button', { name: 'Play score', exact: true })).toBeEnabled({
+    timeout: 30000,
+  });
   await page.getByRole('tab', { name: 'Understand', exact: true }).click();
   await page.getByRole('button', { name: 'Next note', exact: true }).click();
   await expect(page.locator('.note-navigation [aria-live]')).toContainText('Selected');
@@ -393,4 +395,79 @@ test('stored attempts are immutable and equivalent backups are idempotent', asyn
   });
   await expect(page.getByRole('alert')).toContainText('That progress file is invalid');
   await expect(page.locator('.local-status')).toContainText('Local storage ready');
+});
+
+test('a local GP section follows the part and resumes only on its own score', async ({ page }) => {
+  await open(page);
+  const writes: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() !== 'GET') writes.push(request.url());
+  });
+  const score = alphaTab.importer.ScoreLoader.loadAlphaTex(
+    DEMO_ALPHATEX.replace('A shape, two meanings', 'Section study'),
+  );
+  for (const index of [0, 2])
+    score.masterBars[index]!.section = Object.assign(new alphaTab.model.Section(), {
+      text: 'Theme',
+    });
+  const bytes = new alphaTab.exporter.Gp7Exporter().export(score, new alphaTab.Settings());
+  const input = page.getByLabel('Import Guitar Pro file', { exact: true });
+  await input.setInputFiles({
+    name: 'sections.GP',
+    mimeType: 'application/octet-stream',
+    buffer: Buffer.from(bytes),
+  });
+  await expect(page.getByText('Imported and saved on this device.', { exact: true })).toBeVisible();
+  const section = page.getByLabel('Loop a section');
+  const part = page.getByLabel('Instrument track');
+  await section.selectOption({ label: 'Bars 3–4 · Theme' });
+  await expect(page.locator('.score-loading')).toHaveCount(0);
+  await expect(page.locator('.alphatab-host svg text').filter({ hasText: 'Theme' })).toHaveCount(0);
+  await expect(page.getByLabel('Loop start bar')).toHaveValue('2');
+  await expect(page.getByLabel('Loop end bar')).toHaveValue('3');
+  await page.getByLabel('Loop end bar').selectOption('2');
+  await expect(section).toHaveValue('');
+  await section.selectOption('2');
+  await part.selectOption('1');
+  await expect(section).toHaveValue('2');
+  await page.getByRole('button', { name: 'Save for next time', exact: true }).first().click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Save for next time', exact: true })
+    .click();
+  await page.goto('/#/stage/notation');
+  await page.reload();
+  await expect(section).toHaveValue('2');
+  await expect(part).toHaveValue('1');
+  await page.getByRole('button', { name: 'Play score', exact: true }).click();
+  await expect
+    .poll(async () => Number(await page.getByLabel('Playback position').inputValue()))
+    .toBeGreaterThan(7680);
+  await page.getByRole('button', { name: 'Pause playback', exact: true }).click();
+  expect(writes).toEqual([]);
+
+  // Losing just the score bytes must leave the default study untouched.
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        const request = indexedDB.open('tabtopitch');
+        request.onerror = () => reject(request.error);
+        request.onsuccess = () => {
+          const db = request.result;
+          const tx = db.transaction('files', 'readwrite');
+          tx.objectStore('files').clear();
+          tx.oncomplete = () => {
+            db.close();
+            resolve();
+          };
+          tx.onerror = () => reject(tx.error);
+        };
+      }),
+  );
+  await page.reload();
+  await expect(page.getByText('A shape, two meanings', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Play score', exact: true })).toBeEnabled();
+  await expect(part).toHaveValue('0');
+  await expect(page.getByLabel('Loop start bar')).toHaveValue('0');
+  await expect(page.getByRole('button', { name: 'Loop off', exact: true })).toBeVisible();
 });

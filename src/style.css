@@ -516,6 +516,26 @@ button svg {
   border: 1px solid #e0e5d4;
   gap: 12px;
 }
+.phrase-section {
+  min-width: 0;
+  flex: 1 1 12rem;
+  display: grid;
+  gap: 5px;
+  color: #41533c;
+  font-size: 12px;
+  font-weight: 600;
+}
+.phrase-section select {
+  min-width: 0;
+  width: 100%;
+  min-height: 40px;
+  padding: 6px 8px;
+  border: 1px solid #acb79e;
+  border-radius: 4px;
+  background: #fbfcf5;
+  color: inherit;
+  font: inherit;
+}
 .phrase-title {
   display: flex;
   gap: 9px;

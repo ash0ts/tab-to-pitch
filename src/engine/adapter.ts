@@ -20,7 +20,37 @@ export async function hashSource(bytes: Uint8Array): Promise<string> {
 }
 
 export function parseScoreBytes(bytes: Uint8Array): model.Score {
-  return importer.ScoreLoader.loadScoreFromBytes(bytes);
+  const score = importer.ScoreLoader.loadScoreFromBytes(bytes);
+  for (const track of score.tracks) {
+    if (!track.isPercussion) continue;
+    for (const staff of track.staves)
+      for (const bar of staff.bars)
+        for (const voice of bar.voices)
+          for (const beat of voice.beats) for (const note of beat.notes) repairPercussionTie(note);
+  }
+  return score;
+}
+
+// alphaTab 1.8.4 can match by chord slot when a drum chord narrows, tying
+// the surviving snare to the hi-hat. Fix both links before playback and
+// adaptation, only for an unambiguous continuation on the preceding beat.
+function repairPercussionTie(note: model.Note): void {
+  const origin = note.tieOrigin;
+  if (
+    !origin ||
+    origin.tieDestination !== note ||
+    origin.beat !== note.beat.previousBeat ||
+    note.percussionArticulation < 0 ||
+    origin.percussionArticulation === note.percussionArticulation
+  )
+    return;
+  const candidates = origin.beat.notes.filter(
+    (n) => !n.tieDestination && n.percussionArticulation === note.percussionArticulation,
+  );
+  if (candidates.length !== 1) return;
+  origin.tieDestination = null;
+  note.tieOrigin = candidates[0]!;
+  note.tieOrigin.tieDestination = note;
 }
 
 /** Use explicit accidental instructions or an unambiguous diatonic key spelling.
@@ -243,8 +273,17 @@ export function adaptScore(score: model.Score, hash: string): ScoreDocument {
       harmonySupported,
     };
   });
+  const sections: NonNullable<ScoreDocument['sections']> = [];
   let tempoBpm = score.tempo;
   const measures = score.masterBars.map((bar) => {
+    // Track names, titles and section labels are display data. The bar index
+    // distinguishes repeated names and stays independent of layout and tempo.
+    const name = bar.section?.text?.trim() || bar.section?.marker?.trim();
+    if (name) {
+      const previous = sections.at(-1);
+      if (previous) previous.lastBar = bar.index - 1;
+      sections.push({ name, firstBar: bar.index, lastBar: score.masterBars.length - 1 });
+    }
     const firstTempo = bar.tempoAutomations.find((automation) => automation.ratioPosition === 0);
     if (firstTempo) tempoBpm = firstTempo.value;
     const result = {
@@ -264,6 +303,7 @@ export function adaptScore(score: model.Score, hash: string): ScoreDocument {
     artist: score.artist || undefined,
     tracks,
     measures,
+    sections,
     warnings: [...warnings],
     ...playbackMap(score),
   };

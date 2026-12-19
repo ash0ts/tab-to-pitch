@@ -49,6 +49,8 @@ import {
   Volume2,
   X,
 } from 'lucide-react';
+import { SCORE_EXTENSIONS, SCORE_LIMIT_MIB, scoreFileError } from './player/scoreFile';
+import { PassageLoop } from './ui/PassageLoop';
 import { PlayerController, type PlayerState } from './player/PlayerController';
 import { useWorkspace, type AppMode, type LabelMode } from './store';
 import type {
@@ -238,7 +240,7 @@ export default function App() {
   useEffect(() => {
     if (!host.current) return;
     const api = new PlayerController(host.current, {
-      onDocument: (document) => {
+      onDocument: (document, first) => {
         setScore(document);
         setListeningMasked(false);
         setPreviewActive(false);
@@ -247,7 +249,6 @@ export default function App() {
         setSelection(null);
         setMutes({});
         setSolos({});
-        const first = document.tracks.find((t) => t.supported)?.index ?? 0;
         useWorkspace.getState().setTrack(first);
         useWorkspace.getState().setLoop(0, Math.min(1, document.measures.length - 1), false);
       },
@@ -709,16 +710,12 @@ export default function App() {
 
   async function importFile(file: File) {
     if (!hydrated || dataOperation.current) return;
-    if (!/\.(gp[345]?|gpx)$/i.test(file.name)) {
-      setError('Choose a Guitar Pro file: .gp, .gp3, .gp4, .gp5, or .gpx.');
+    const error = scoreFileError(file);
+    if (error) {
+      setError(error);
       return;
     }
-    if (file.size > 20 * 1024 * 1024) {
-      setError('Choose a Guitar Pro file smaller than 20 MB.');
-      return;
-    }
-    await openScore(() => file.arrayBuffer(), file.name, true);
-    studio.go('stage', 'notation');
+    if (await openScore(() => file.arrayBuffer(), file.name, true)) studio.go('stage', 'notation');
   }
   async function openScore(readBytes: () => Promise<ArrayBuffer>, name: string, remember: boolean) {
     if (!hydrated || dataOperation.current) return;
@@ -751,6 +748,8 @@ export default function App() {
             );
         }
       }
+      if (generation === loadGeneration.current && controller.current?.document === opened)
+        return opened;
     } catch {
       if (generation === loadGeneration.current)
         setError('The file could not be read. Your previous score is still available.');
@@ -758,9 +757,9 @@ export default function App() {
       if (generation === loadGeneration.current) setLoading(false);
     }
   }
-  function openSavedFile(entry: LibraryEntry) {
-    studio.go('stage', 'notation');
-    return openScore(() => Promise.resolve(entry.bytes), entry.name, false);
+  async function openSavedFile(entry: LibraryEntry) {
+    if (await openScore(() => Promise.resolve(entry.bytes), entry.name, false))
+      studio.go('stage', 'notation');
   }
   const coachContext = useMemo<CoachContext | null>(() => {
     if (!score || !track || bank.length === 0) return null;
@@ -988,23 +987,39 @@ export default function App() {
     restoredBookmark.current = true;
     const b = studio.set.bookmark;
     if (!b) return;
-    const saved = library.find((x) => x.id === b.sourceHash);
-    const tonic = progressionStudyTonic(b.sourceHash);
-    if (saved)
-      void openScore(() => Promise.resolve(saved.bytes), saved.name, false).then(() => {
-        controller.current?.selectTrack(b.track);
+    const resume = (opened: ScoreDocument | null | undefined) => {
+      // The browser may have dropped the file, or a newer import may have won.
+      // Never put its part, loop or speed on a different song.
+      if (
+        !opened ||
+        controller.current?.document !== opened ||
+        opened.hash !== b.sourceHash ||
+        !opened.tracks[b.track] ||
+        !opened.measures[b.firstBar] ||
+        b.firstBar > b.lastBar ||
+        !opened.measures[b.lastBar]
+      )
+        return;
+      if (controller.current.state.activeTrack !== b.track) {
+        controller.current.selectTrack(b.track);
         workspace.setTrack(b.track);
-        workspace.setLoop(b.firstBar, b.lastBar, true);
-        workspace.setSpeed(b.speed);
-      });
-    else if (tonic) controller.current.loadProgressionDemo(tonic);
+      }
+      workspace.setLoop(b.firstBar, b.lastBar, true);
+      workspace.setSpeed(b.speed);
+    };
+    const saved = library.find((x) => x.id === b.sourceHash);
+    if (saved) {
+      void openScore(() => Promise.resolve(saved.bytes), saved.name, false).then(resume);
+      return;
+    }
+    const tonic = progressionStudyTonic(b.sourceHash);
+    if (tonic) controller.current.loadProgressionDemo(tonic);
     else if (b.sourceHash === HOMEWORK_SOURCE_ID) controller.current.loadHomeworkDemo();
     else {
       const passage = passageForSource(b.sourceHash);
       if (passage) controller.current.loadCatalogPassage(passage);
     }
-    workspace.setLoop(b.firstBar, b.lastBar, true);
-    workspace.setSpeed(b.speed);
+    resume(controller.current.document);
   }, [studio.ready, hydrated]);
   const priorRoute = useRef('');
   useEffect(() => {
@@ -1294,7 +1309,7 @@ export default function App() {
         ref={fileInput}
         className="sr-only"
         type="file"
-        accept=".gp,.gp3,.gp4,.gp5,.gpx"
+        accept={SCORE_EXTENSIONS.join(',')}
         aria-label="Import Guitar Pro file"
         onChange={(e) => {
           const file = e.target.files?.[0];
@@ -1796,58 +1811,7 @@ export default function App() {
               </ul>
             </details>
           ) : null}
-          <div className="phrase-controls">
-            <div className="phrase-title">
-              <Repeat2 size={17} />
-              <strong>A little at a time</strong>
-              <span>Loop your passage</span>
-            </div>
-            <div className="phrase-range">
-              <label>
-                From
-                <select
-                  aria-label="Loop start bar"
-                  value={loopStart}
-                  onChange={(e) => {
-                    const next = Number(e.target.value);
-                    workspace.setLoop(next, Math.max(next, loopEnd), looping);
-                  }}
-                >
-                  {score?.measures.map((m, i) => (
-                    <option key={i} value={i}>
-                      Bar {m.index + 1}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <ArrowRight size={14} />
-              <label>
-                To
-                <select
-                  aria-label="Loop end bar"
-                  value={loopEnd}
-                  onChange={(e) => {
-                    const next = Number(e.target.value);
-                    workspace.setLoop(Math.min(next, loopStart), next, looping);
-                  }}
-                >
-                  {score?.measures.map((m, i) => (
-                    <option key={i} value={i}>
-                      Bar {m.index + 1}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <button
-                className={`loop-toggle ${looping ? 'active' : ''}`}
-                aria-pressed={looping}
-                onClick={() => workspace.setLoop(loopStart, loopEnd, !looping)}
-              >
-                <Repeat2 size={16} />
-                {looping ? 'Loop on' : 'Loop off'}
-              </button>
-            </div>
-          </div>
+          {score && <PassageLoop score={score} />}
           <div className="workspace-footnote">
             <Headphones size={15} />
             <span>Make room for one idea. You can always slow the song down.</span>
@@ -2124,7 +2088,9 @@ export default function App() {
           <Upload size={16} />
           Import Guitar Pro file
         </button>
-        <p className="caption">.gp · .gp3 · .gp4 · .gp5 · .gpx · Up to 20 MB</p>
+        <p className="caption">
+          {SCORE_EXTENSIONS.join(' · ')} · Up to {SCORE_LIMIT_MIB} MiB
+        </p>
       </Modal>
       <Modal
         feedback={feedback}

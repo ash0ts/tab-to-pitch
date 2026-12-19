@@ -17,6 +17,12 @@ Open the URL printed by Vite. The original demonstration song is included. Impor
 
 For the invitation API, start `npm run dev:server` in another terminal. The local guide remains available when the backend or Forge is unavailable. See [deployment](docs/deployment.md) before enabling cloud access.
 
+## Practice a section of your own score
+
+1. Export a Guitar Pro score from your editor. In **Songs & exercises**, open **My imported scores & studies** and choose **Import Guitar Pro file**. You can also drop a file onto the page. The player accepts `.gp`, `.gp3`, `.gp4`, `.gp5` and `.gpx` files up to 20 MiB.
+2. Choose the instrument and check the tuning. **Loop a section** lists any rehearsal marks with their bar numbers. For example, a mark at bar 5 followed by one at bar 7 loops bars 5 and 6. Use **From** and **To** for a different range or an unmarked score.
+3. Press **Play** to hear the passage. **Save for next time** keeps the part, bars and speed with this score in the current browser. Keep the original file in case browser storage is cleared. After the installed app has cached its assets, you can import and practice offline.
+
 ## Play with a guitar
 
 From the Studio, choose **Fretboard homework**. Start a 5, 15 or 30-minute suggested workload, hear an example, then play along or try without labels. Finish with a self-report, or connect a clean USB input in the same task to attach experimental pitch/chord observations. Repeats preserve the first response. Save the current target to resume later.

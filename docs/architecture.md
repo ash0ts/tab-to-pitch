@@ -17,6 +17,14 @@ flowchart LR
   Validate --> Engine
 ```
 
+## Local score import
+
+The transfer format is a local Guitar Pro file. The picker and drop handler share the suffix and 20 MiB file limit in `src/player/scoreFile.ts`. The player checks the byte limit again on library loads. The limit measures input bytes. Expansion and rendering costs depend on the score. IndexedDB keeps the original bytes. The player parses a fresh model on each load, so neither playback changes nor corrected tie links rewrite the file.
+
+The adapter derives labeled ranges from nonempty rehearsal marks on written master bars. Each ends before the next mark or at the final bar. `PassageLoop` uses the first bar as identity, so identical section names remain distinct. Selecting a section and entering bar numbers both call the same transport logic. A bookmark stores the source hash, track and written bars. Only a successful load of the same score with a valid track and range may resume that selection.
+
+On narrowing percussion chords, alphaTab 1.8.4 can link a tied note to the wrong drum by its slot in the chord. Before adaptation and playback, the parser redirects that link only when the immediately preceding beat contains exactly one available note with the matching percussion articulation. Drum attacks remain ineligible for pitch drills. The GP7 round-trip fixtures in `tests/scoreFile.test.ts` cover this behavior and simultaneous guitar voices.
+
 ## Musical identity and time
 
 `src/engine/types.ts` defines source notes, sounding pitches, written spelling, physical positions, independent articulations, exercises, and immutable attempt records. The adapter preserves string order and obtains concert pitch from alphaTab's technique-aware calculation. It does not reconstruct harmonics with tuning plus fret.

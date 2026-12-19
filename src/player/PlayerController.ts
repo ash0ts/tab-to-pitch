@@ -19,6 +19,7 @@ import {
   DEMO_SOURCE_ID,
   progressionStudy,
 } from './demo';
+import { scoreSizeError } from './scoreFile';
 import { measurePlaybackRange, notePlaybackTick } from './timeline';
 import { buildVariationScore } from './variation';
 import type { ProgressionVariation } from '../engine/harmony';
@@ -37,7 +38,7 @@ export interface PlayerState {
 }
 
 export interface PlayerCallbacks {
-  onDocument?: (document: ScoreDocument) => void;
+  onDocument?: (document: ScoreDocument, activeTrack: number) => void;
   onState?: (state: PlayerState) => void;
   onNote?: (note: NoteEvent) => void;
   onError?: (message: string) => void;
@@ -105,6 +106,9 @@ export class PlayerController {
           [alphaTab.NotationElement.ScoreTitle, false],
           [alphaTab.NotationElement.ScoreArtist, false],
           [alphaTab.NotationElement.GuitarTuning, false],
+          // PassageLoop lists rehearsal marks by bar. In tab view alphaTab
+          // otherwise paints them over the chord at the start of a section.
+          [alphaTab.NotationElement.EffectMarker, false],
         ]),
       },
       player: {
@@ -164,9 +168,10 @@ export class PlayerController {
       if (this.pendingSeek !== null) {
         this.api.tickPosition = this.pendingSeek;
         this.pendingSeek = null;
-        this.api.playbackRange = this.state.loop;
-        this.api.isLooping = Boolean(this.state.loop);
       }
+      // A bookmark can be restored before the new track's MIDI is ready.
+      this.api.playbackRange = this.state.loop;
+      this.api.isLooping = Boolean(this.state.loop);
       this.playWhenReady();
     });
     listen(this.api.playerStateChanged, (event) => {
@@ -267,8 +272,8 @@ export class PlayerController {
     if (this.disposed) return null;
     const generation = ++this.generation;
     try {
-      if (bytes.byteLength > 20 * 1024 * 1024)
-        throw new Error('Choose a Guitar Pro file smaller than 20 MB.');
+      const error = scoreSizeError(bytes.byteLength);
+      if (error) throw new Error(error);
       const hash = await hashSource(bytes);
       if (this.disposed || generation !== this.generation) return null;
       const score = parseScoreBytes(bytes);
@@ -346,9 +351,11 @@ export class PlayerController {
   }
 
   private installScore(score: alphaTab.model.Score, hash: string): ScoreDocument {
+    if (!score.tracks.length || !score.masterBars.length)
+      throw new Error('This file has no playable tracks or bars.');
+    const document = adaptScore(score, hash);
     playback.stopAll();
     this.pendingReplay = false;
-    const document = adaptScore(score, hash);
     this.api.stop();
     this.api.playbackRange = null;
     this.api.isLooping = false;
@@ -381,7 +388,7 @@ export class PlayerController {
       fretHint: this.fretHint,
       showOctaves: this.showOctaves,
     });
-    this.callbacks.onDocument?.(this.document);
+    this.callbacks.onDocument?.(this.document, activeTrack);
     if (this.viewportReady) this.requestRender();
     return this.document;
   }
