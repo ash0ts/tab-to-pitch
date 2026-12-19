@@ -2,6 +2,23 @@
 
 Start the app with `npm run dev`. Use a fresh browser profile, or export existing progress before deleting local data in Settings. Both bundled studies are original CC0 material. Record the displayed source and controls with each capture; older captures of **A shape, two meanings** do not show the progression studio.
 
+## Open the standalone study
+
+Run `npm run build`, then `npm run sample:study`. The production build
+clears `dist`, so export the study last. Open `dist/study/index.html`
+directly and use the radio buttons or arrow keys to alternate between the
+original and a four-voice solution on frets 5–9. The file works offline
+with scripting disabled. Run `npm run test:study` to verify the export in
+Chrome at three viewport widths.
+
+Read each diagram from low E on the left to high E on the right. A filled
+dot names the fretted note, an open circle means play the string open, and
+× means skip it. The six numbers underneath follow the same string order.
+Compare the top note of each chord. The original runs F4, F4, E4, E4.
+The higher version moves through A4, B4, B4, C5. The separate bass part
+and bar timing stay fixed. The exporter reads only
+the authored CC0 lesson and includes no player state, learner data or audio.
+
 ## Move a progression
 
 1. Open **Understand**, then **Open ii–V–I study**. **One progression, many places** contains Dm7–G7–Cmaj7–Am7 in C major. Select all four bars. Its authored symbols are confirmed; an imported song requires reviewing and confirming the suggested harmony.

@@ -16,6 +16,20 @@ export const DEMO_SOURCE_ID = 'tabtopitch-original-study-v1';
 
 /** Original accompaniment lesson, CC0-1.0. Symbols are authored facts, not inferred labels. */
 export const PROGRESSION_SOURCE_ID = 'tabtopitch-progression-study-v1';
+export const STUDY_TONICS: readonly string[] = [
+  'C',
+  'G',
+  'D',
+  'A',
+  'E',
+  'B',
+  'F#',
+  'Db',
+  'Ab',
+  'Eb',
+  'Bb',
+  'F',
+];
 export const PROGRESSION_SYMBOLS = ['Dm7', 'G7', 'Cmaj7', 'Am7'] as const;
 export const PROGRESSION_ALPHATEX = String.raw`\title "One progression, many places"
 \artist "TabToPitch · original CC0 study"
@@ -27,6 +41,7 @@ export const PROGRESSION_ALPHATEX = String.raw`\title "One progression, many pla
 0.2.1 | 3.4.1 | 3.3.1 | 0.3.1`;
 
 export function progressionStudy(tonic = 'C') {
+  if (!STUDY_TONICS.includes(tonic)) throw new Error('Choose a supported major key.');
   const tones = scaleTones({ tonic, mode: 'ionian' });
   if (tones.length !== 7) throw new Error('Choose a supported major key.');
   const shift = tones[0]!.pitchClass;
@@ -47,9 +62,10 @@ export function progressionStudy(tonic = 'C') {
 }
 export function progressionStudyTonic(sourceId: string): string | null {
   if (sourceId === PROGRESSION_SOURCE_ID) return 'C';
-  return sourceId.startsWith(`${PROGRESSION_SOURCE_ID}:`)
-    ? sourceId.slice(PROGRESSION_SOURCE_ID.length + 1)
-    : null;
+  const prefix = `${PROGRESSION_SOURCE_ID}:`;
+  if (!sourceId.startsWith(prefix)) return null;
+  const tonic = sourceId.slice(prefix.length);
+  return STUDY_TONICS.includes(tonic) ? tonic : null;
 }
 
 /** Original homework accompaniment, CC0-1.0. One chord per four-beat bar. */

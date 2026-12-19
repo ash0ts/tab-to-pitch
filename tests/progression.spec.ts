@@ -300,3 +300,31 @@ test('restores a saved path under unchanged controls and undoes a later neck-reg
   ).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('button', { name: 'Play score', exact: true })).toBeEnabled();
 });
+
+test('reopens the saved study in each of the twelve major keys', async ({ page }) => {
+  test.setTimeout(180_000);
+  const studio = await study(page);
+  const mobile = test.info().project.name === 'mobile';
+  const controls = mobile ? page.getByRole('dialog', { name: 'Key, modes and practice' }) : studio;
+  for (const tonic of ['F#', 'Db', 'Ab', 'Eb', 'Bb', 'G', 'D', 'A', 'E', 'B', 'F', 'C']) {
+    if (mobile) await studio.getByRole('button', { name: 'Key, modes and practice' }).click();
+    await controls.getByText('Move the study around the fifths').click();
+    await controls
+      .locator('.fifths-controls')
+      .getByRole('button', { name: tonic, exact: true })
+      .click();
+    if (mobile) await expect(controls).toBeHidden();
+    const strip = studio.locator('.progression-strip strong');
+    await expect(strip.nth(2)).toHaveText(`${tonic}maj7`);
+    const names = await strip.allTextContents();
+    await page.getByRole('button', { name: 'Save for next time', exact: true }).first().click();
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: 'Save for next time', exact: true })
+      .click();
+    await page.goto('/#/stage/progression');
+    await page.reload();
+    await page.getByRole('tab', { name: 'Understand', exact: true }).click();
+    await expect(strip).toHaveText(names);
+  }
+});

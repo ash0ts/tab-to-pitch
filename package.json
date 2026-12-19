@@ -31,7 +31,9 @@
     "test:ear": "playwright test --config tests/ear.playwright.config.ts",
     "test:studio": "playwright test --config tests/studio.playwright.config.ts",
     "test:guitar-homework": "playwright test --config tests/guitar-homework.playwright.config.ts",
-    "demo:homework": "node scripts/run-homework-capture.mjs"
+    "demo:homework": "node scripts/run-homework-capture.mjs",
+    "sample:study": "tsx scripts/export-study.ts",
+    "test:study": "npm run sample:study && playwright test --config tests/study.playwright.config.ts"
   },
   "dependencies": {
     "@coderline/alphatab": "1.8.4",
