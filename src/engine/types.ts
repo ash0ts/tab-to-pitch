@@ -70,6 +70,8 @@ export interface ScoreDocument {
   artist?: string;
   tracks: ScoreTrack[];
   measures: ScoreMeasure[];
+  /** Written bar ranges. Transport ticks are resolved separately when the player loops. */
+  sections?: { name: string; firstBar: number; lastBar: number }[];
   warnings?: string[];
   /** Expanded transport ticks. Note onsets and measures retain notation ticks. */
   playbackOccurrences?: {
