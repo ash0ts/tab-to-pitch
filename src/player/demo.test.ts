@@ -28,3 +28,12 @@ describe('transposed original progression study', () => {
     }
   });
 });
+
+it('rejects unknown keys, imported scores and other lessons as progression bookmarks', () => {
+  for (const value of ['', 'X', 'Cb', 'Db:extra', ' C', 'F##']) {
+    expect(progressionStudyTonic(`tabtopitch-progression-study-v1:${value}`)).toBeNull();
+    expect(() => progressionStudy(value)).toThrow(/supported major key/);
+  }
+  expect(progressionStudyTonic('tabtopitch-homework-study-v1')).toBeNull();
+  expect(progressionStudyTonic('import:Ab')).toBeNull();
+});

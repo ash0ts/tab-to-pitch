@@ -1,3 +1,4 @@
+import { DEMO_SOURCE_ID, HOMEWORK_SOURCE_ID, progressionStudyTonic } from './player/demo';
 import type { EarStudy } from './ear/model';
 import {
   StudioHeader,
@@ -68,7 +69,13 @@ import {
 import { selectNextExercise } from './engine/scheduler';
 import { displayNoteLabel, formatPitch } from './engine/exploration';
 import { coachContextSchema, type CoachContext } from './shared/coach';
-import { readSetting, writeSetting, exportProgress, getMemoryLessonData, type LibraryEntry } from './storage';
+import {
+  readSetting,
+  writeSetting,
+  exportProgress,
+  getMemoryLessonData,
+  type LibraryEntry,
+} from './storage';
 import { useLocalData } from './useLocalData';
 import { useDesktopLayout } from './useMediaQuery';
 import { Inspector } from './ui/Inspector';
@@ -889,14 +896,18 @@ export default function App() {
       const original = PASSAGES.find((p) => p.id === 'original-c');
       if (original) openCatalogPassage(original);
     }
-    if (id === 'progression' && score?.hash === 'tabtopitch-original-study-v1')
-      openProgressionStudy();
+    if (id === 'progression' && score?.hash === DEMO_SOURCE_ID) openProgressionStudy();
     studio.go('stage', id);
     studio.visit(id, studio.set.bookmark?.activity === id ? 'resumed' : 'started');
   }
   function saveBookmark(completed = false) {
     if (!score) return;
-    const homework = activeActivity === 'homework' ? getMemoryLessonData().lessons.filter(l=>l.sourceHash===score.hash&&l.homework?.playing).sort((a,b)=>b.updatedAt-a.updatedAt)[0]?.homework : undefined;
+    const homework =
+      activeActivity === 'homework'
+        ? getMemoryLessonData()
+            .lessons.filter((l) => l.sourceHash === score.hash && l.homework?.playing)
+            .sort((a, b) => b.updatedAt - a.updatedAt)[0]?.homework
+        : undefined;
     const playingStep = homework?.playing?.steps[homework.playing.index];
     studio.change({
       reflection,
@@ -908,7 +919,9 @@ export default function App() {
         lastBar: loopEnd,
         speed,
         at: Date.now(),
-        next: playingStep ? `${playingStep.title} · frets ${playingStep.region.minFret}–${playingStep.region.maxFret}` : activity(activeActivity).title,
+        next: playingStep
+          ? `${playingStep.title} · frets ${playingStep.region.minFret}–${playingStep.region.maxFret}`
+          : activity(activeActivity).title,
       },
       visits: [
         ...studio.set.visits,
@@ -976,6 +989,7 @@ export default function App() {
     const b = studio.set.bookmark;
     if (!b) return;
     const saved = library.find((x) => x.id === b.sourceHash);
+    const tonic = progressionStudyTonic(b.sourceHash);
     if (saved)
       void openScore(() => Promise.resolve(saved.bytes), saved.name, false).then(() => {
         controller.current?.selectTrack(b.track);
@@ -983,11 +997,8 @@ export default function App() {
         workspace.setLoop(b.firstBar, b.lastBar, true);
         workspace.setSpeed(b.speed);
       });
-    else if (b.sourceHash.startsWith('tabtopitch-progression-study-v1'))
-      controller.current.loadProgressionDemo(
-        b.sourceHash.split(':').at(-1)?.length === 1 ? b.sourceHash.split(':').at(-1) : 'C',
-      );
-    else if (b.sourceHash.startsWith('tabtopitch-homework')) controller.current.loadHomeworkDemo();
+    else if (tonic) controller.current.loadProgressionDemo(tonic);
+    else if (b.sourceHash === HOMEWORK_SOURCE_ID) controller.current.loadHomeworkDemo();
     else {
       const passage = passageForSource(b.sourceHash);
       if (passage) controller.current.loadCatalogPassage(passage);
@@ -1033,7 +1044,7 @@ export default function App() {
     }
   }, [stageActive, stageSurface, activeActivity]);
   useEffect(() => {
-    if (stageActive && activeActivity === 'homework' && score?.hash === 'tabtopitch-original-study-v1') {
+    if (stageActive && activeActivity === 'homework' && score?.hash === DEMO_SOURCE_ID) {
       controller.current?.loadHomeworkDemo();
       workspace.setLoop(0, 3, true);
     }
@@ -1543,7 +1554,11 @@ export default function App() {
             supportRecorder={recordSupport}
             onReplay={replayCatalog}
             audioReady={player.ready}
-            onHomeworkPlayback={(study) => { stopAudition(); setCountIn(study.countIn); controller.current?.previewHomeworkStudy(study); }}
+            onHomeworkPlayback={(study) => {
+              stopAudition();
+              setCountIn(study.countIn);
+              controller.current?.previewHomeworkStudy(study);
+            }}
             onStudy={(study) => {
               stopAudition();
               controller.current?.previewPracticeStudy(study);

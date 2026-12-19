@@ -1,3 +1,4 @@
+import { STUDY_TONICS } from '../player/demo';
 import { GuitarHomeworkPanel } from './GuitarHomeworkPanel';
 import { usePlayingHomework } from '../hooks/usePlayingHomework';
 import { stepLiveTask } from '../homework/planner';
@@ -57,7 +58,6 @@ import { RecordedArrangement } from './RecordedArrangement';
 import { TeacherPanel, type TeacherPanelProps } from './TeacherPanel';
 import './progression.css';
 
-const TONICS = ['C', 'G', 'D', 'A', 'E', 'B', 'F#', 'Db', 'Ab', 'Eb', 'Bb', 'F'];
 const modeLabel = (mode: string) =>
   mode === 'ionian'
     ? 'Major / Ionian'
@@ -561,7 +561,7 @@ export function ProgressionStudio(
           }
         >
           <option value="">Choose a key</option>
-          {TONICS.map((tonic) => (
+          {STUDY_TONICS.map((tonic) => (
             <option key={tonic}>{tonic}</option>
           ))}
         </select>
@@ -635,8 +635,14 @@ export function ProgressionStudio(
               together. Imported songs and saved variations stay unchanged.
             </p>
             <div className="fifths-controls">
-              {TONICS.map((tonic) => (
-                <button key={tonic} onClick={() => props.onOpenStudy(tonic)}>
+              {STUDY_TONICS.map((tonic) => (
+                <button
+                  key={tonic}
+                  onClick={() => {
+                    setContextOpen(false);
+                    props.onOpenStudy(tonic);
+                  }}
+                >
                   {tonic}
                 </button>
               ))}
