@@ -26,7 +26,7 @@ export async function createWeavePublisher({
   transport: suppliedTransport,
   qualificationReadAttempts = 3,
 }) {
-  if (sdkVersion !== '0.16.10')
+  if (sdkVersion !== '0.16.11')
     throw new Error('Requalify the Weave initialization adapter after a dependency update');
   const transport =
     suppliedTransport ?? new ForgeTransport({ directory: join(directory, 'requests'), mode });

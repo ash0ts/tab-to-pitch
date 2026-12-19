@@ -1,7 +1,7 @@
 FROM node:24-bookworm-slim AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
-COPY scripts/patch-alphatab.mjs ./scripts/patch-alphatab.mjs
+COPY scripts/patch-alphatab.mjs scripts/patch-weave.mjs ./scripts/
 COPY patches/README.md ./patches/README.md
 RUN npm ci
 COPY . .
